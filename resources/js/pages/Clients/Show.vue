@@ -6,6 +6,7 @@ import {
 } from '@/actions/App/Http/Controllers/ClientInstructionController';
 import { index as officeActionIndex } from '@/actions/App/Http/Controllers/OfficeActionController';
 import FormError from '@/components/FormError.vue';
+import ReminderRuleField from '@/components/ReminderRuleField.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     buttonClass,
@@ -24,6 +25,9 @@ const props = defineProps<{
         id: number;
         name: string;
         code: string | null;
+        first_reminder: { amount: number; unit: string };
+        second_reminder: { amount: number; unit: string };
+        third_reminder: { amount: number; unit: string };
     };
     instructions: StandingInstruction[];
     history: HistoryItem[];
@@ -32,6 +36,12 @@ const props = defineProps<{
 const details = useForm({
     name: props.client.name,
     code: props.client.code ?? '',
+    first_reminder_amount: props.client.first_reminder.amount,
+    first_reminder_unit: props.client.first_reminder.unit,
+    second_reminder_amount: props.client.second_reminder.amount,
+    second_reminder_unit: props.client.second_reminder.unit,
+    third_reminder_amount: props.client.third_reminder.amount,
+    third_reminder_unit: props.client.third_reminder.unit,
 });
 
 const instruction = useForm({
@@ -43,6 +53,12 @@ function saveClient() {
         .transform((data) => ({
             name: data.name,
             code: data.code || null,
+            first_reminder_amount: data.first_reminder_amount,
+            first_reminder_unit: data.first_reminder_unit,
+            second_reminder_amount: data.second_reminder_amount,
+            second_reminder_unit: data.second_reminder_unit,
+            third_reminder_amount: data.third_reminder_amount,
+            third_reminder_unit: data.third_reminder_unit,
         }))
         .patch(update.url(props.client.id));
 }
@@ -88,7 +104,32 @@ function addInstruction() {
                 Code
                 <input v-model="details.code" :class="inputClass" />
             </label>
+            <p :class="mutedClass">
+                Counted back from the deadline on each office action. That
+                deadline can change; these rules stay with the client.
+            </p>
+            <ReminderRuleField
+                v-model:amount="details.first_reminder_amount"
+                v-model:unit="details.first_reminder_unit"
+                label="First reminder"
+            />
+            <ReminderRuleField
+                v-model:amount="details.second_reminder_amount"
+                v-model:unit="details.second_reminder_unit"
+                label="Second reminder"
+            />
+            <ReminderRuleField
+                v-model:amount="details.third_reminder_amount"
+                v-model:unit="details.third_reminder_unit"
+                label="Third reminder"
+            />
             <FormError :message="details.errors.name" />
+            <FormError :message="details.errors.first_reminder_amount" />
+            <FormError :message="details.errors.first_reminder_unit" />
+            <FormError :message="details.errors.second_reminder_amount" />
+            <FormError :message="details.errors.second_reminder_unit" />
+            <FormError :message="details.errors.third_reminder_amount" />
+            <FormError :message="details.errors.third_reminder_unit" />
             <button
                 type="submit"
                 :class="buttonClass"

@@ -19,7 +19,17 @@ export type OfficeActionSummary = {
     extension_status: string;
     extension_label: string;
     internal_response_date: string | null;
-    reminder_date: string | null;
+    reminders: Array<{
+        key: string;
+        label: string;
+        phrase: string;
+        date: string;
+        sent: boolean;
+    }>;
+    due_reminder: {
+        phrase: string;
+        date: string;
+    } | null;
     assignee_id: number | null;
     assignee_name: string | null;
     status: string;

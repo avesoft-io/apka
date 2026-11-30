@@ -23,7 +23,6 @@ final class OfficeActionDetails
         public int $responsePeriodMonths,
         public ?string $originalDeadline,
         public ?string $internalResponseDate,
-        public ?string $reminderDate,
         public ?int $assigneeId,
     ) {}
 
@@ -46,7 +45,6 @@ final class OfficeActionDetails
             responsePeriodMonths: (int) ($data['response_period_months'] ?? 0),
             originalDeadline: self::nullableString($data['original_deadline'] ?? null),
             internalResponseDate: self::nullableString($data['internal_response_date'] ?? null),
-            reminderDate: self::nullableString($data['reminder_date'] ?? null),
             assigneeId: self::nullableInt($data['assignee_id'] ?? null),
         );
     }

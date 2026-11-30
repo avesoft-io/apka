@@ -24,7 +24,7 @@ const features = [
     },
     {
         title: 'Deadlines that stay separate',
-        body: 'The official deadline, the internal response date, and the reminder date each stay on the record. Reminders due today sit on the dashboard.',
+        body: "The official deadline and the internal response date stay on the record. Reminders are counted from that deadline using the client's rules, and ones due today sit on the dashboard.",
     },
     {
         title: 'A firm of its own',

@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\OfficeActionOutcome;
 use App\OfficeActionType;
+use App\ReminderRule;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('searches applicants and creates a missing name when the office action is logged', function () {
@@ -396,15 +397,26 @@ test('closes an office action when the client instructs abandonment', function (
 
 test('shows a due reminder until it is marked sent', function () {
     $staff = User::factory()->create();
-    OfficeAction::factory()->assignedTo($staff)->create([
-        'reminder_date' => now()->toDateString(),
+    $deadline = now()->addWeeks(4)->toDateString();
+    $officeAction = OfficeAction::factory()->assignedTo($staff)->create([
+        'mailing_date' => now()->subMonth()->toDateString(),
+        'original_deadline' => $deadline,
     ]);
+    $firstReminder = ReminderRule::first()->before($officeAction->currentDeadline())->toDateString();
 
     $this->actingAs($staff)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->has('reminders', 1));
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reminders', 1)
+            ->where('reminders.0.due_reminder.date', $firstReminder)
+            ->where('reminders.0.due_reminder.phrase', '4 weeks before the deadline'));
 
-    $officeAction = OfficeAction::query()->firstOrFail();
+    $this->get(route('office-actions.show', $officeAction))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('officeAction.reminders.0.phrase', '4 weeks before the deadline')
+            ->where('officeAction.reminders.0.date', $firstReminder)
+            ->where('officeAction.reminders.1.phrase', '1 week before the deadline')
+            ->where('officeAction.reminders.2.phrase', '3 working days before the deadline'));
 
     $this->patch(route('office-actions.reminder.update', $officeAction))->assertRedirect();
 
@@ -571,13 +583,47 @@ test('saves a client for the firm and removes a standing instruction', function 
 
     expect($client->organization_id)->toBe($organization->id);
     expect($client->code)->toBe('NWP');
+    expect($client->first_reminder)->toBe('4 weeks')
+        ->and($client->second_reminder)->toBe('1 week')
+        ->and($client->third_reminder)->toBe('3 working days');
 
     $this->actingAs($outsider)->get(route('clients.show', $client))->assertNotFound();
 
-    $this->actingAs($user)->patch(route('clients.update', $client), [
+    $this->actingAs($user)->get(route('clients.show', $client))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('client.first_reminder.amount', 4)
+            ->where('client.first_reminder.unit', 'weeks')
+            ->where('client.second_reminder.amount', 1)
+            ->where('client.second_reminder.unit', 'weeks')
+            ->where('client.third_reminder.amount', 3)
+            ->where('client.third_reminder.unit', 'working_days'));
+
+    $this->patch(route('clients.update', $client), [
         'name' => 'Northwind IP',
         'code' => 'NWP',
+        'first_reminder_amount' => 0,
+        'first_reminder_unit' => 'weeks',
+        'second_reminder_amount' => 1,
+        'second_reminder_unit' => 'weeks',
+        'third_reminder_amount' => 3,
+        'third_reminder_unit' => 'working_days',
+    ])->assertSessionHasErrors('first_reminder_amount');
+
+    $this->patch(route('clients.update', $client), [
+        'name' => 'Northwind IP',
+        'code' => 'NWP',
+        'first_reminder_amount' => 6,
+        'first_reminder_unit' => 'days',
+        'second_reminder_amount' => 2,
+        'second_reminder_unit' => 'weeks',
+        'third_reminder_amount' => 3,
+        'third_reminder_unit' => 'working_days',
     ])->assertRedirect(route('clients.show', $client));
+
+    expect($client->refresh()->first_reminder)->toBe('6 days')
+        ->and($client->second_reminder)->toBe('2 weeks')
+        ->and($client->third_reminder)->toBe('3 working days');
 
     $this->post(route('clients.instructions.store', $client), [
         'body' => 'Copy the inventor.',

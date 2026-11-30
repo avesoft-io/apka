@@ -3,10 +3,11 @@ import { store } from '@/actions/App/Http/Controllers/OfficeActionController';
 import ApplicantSearch from '@/components/ApplicantSearch.vue';
 import FormError from '@/components/FormError.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { addMonths } from '@/lib/dates';
 import { buttonClass, inputClass, labelClass, mutedClass } from '@/lib/ui';
 import type { ApplicantChoice, NamedOption, TypeOption } from '@/types/tracker';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 const props = defineProps<{
     clients: NamedOption[];
@@ -29,12 +30,32 @@ const form = useForm({
     paper_number: '',
     type: props.types[0]?.value ?? 'SER',
     mailing_date: page.props.today,
-    response_period_months: 3,
-    original_deadline: '',
+    response_period_months: 2,
+    original_deadline: addMonths(page.props.today, 2),
     internal_response_date: '',
-    reminder_date: '',
     assignee_id: '',
 });
+
+let suggestedDeadline = form.original_deadline;
+
+watch(
+    () => [form.mailing_date, form.response_period_months] as const,
+    () => {
+        const next = addMonths(
+            form.mailing_date,
+            Number(form.response_period_months) || 2,
+        );
+
+        if (
+            form.original_deadline === '' ||
+            form.original_deadline === suggestedDeadline
+        ) {
+            form.original_deadline = next;
+        }
+
+        suggestedDeadline = next;
+    },
+);
 
 function submit() {
     form.transform((data) => ({
@@ -48,7 +69,6 @@ function submit() {
         assignee_id: props.canAssign ? data.assignee_id || null : null,
         original_deadline: data.original_deadline || null,
         internal_response_date: data.internal_response_date || null,
-        reminder_date: data.reminder_date || null,
     })).post(store.url());
 }
 </script>
@@ -59,8 +79,9 @@ function submit() {
         <div>
             <h1 class="text-2xl font-semibold">Log an office action</h1>
             <p :class="mutedClass">
-                One task per office action. Leave the official deadline blank to
-                calculate it from the mailing date and response period.
+                One task per office action. The official deadline is the mailing
+                date plus the response period. Change it when this office action
+                has a different date.
             </p>
         </div>
 
@@ -197,18 +218,14 @@ function submit() {
                         :class="inputClass"
                     />
                 </label>
+                <p :class="mutedClass">
+                    Reminders are counted from this deadline using the client's
+                    reminder rules.
+                </p>
                 <label :class="labelClass">
                     Internal response date
                     <input
                         v-model="form.internal_response_date"
-                        type="date"
-                        :class="inputClass"
-                    />
-                </label>
-                <label :class="labelClass">
-                    Reminder date
-                    <input
-                        v-model="form.reminder_date"
                         type="date"
                         :class="inputClass"
                     />

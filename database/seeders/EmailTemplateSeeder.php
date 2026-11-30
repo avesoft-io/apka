@@ -66,7 +66,7 @@ Dear {{client}},
 
 This is a reminder about {{reference}} (paper {{paper_number}}, {{oa_type}} mailed {{mailing_date}}).
 
-We still need your instructions. The reminder date on our file is {{reminder_date}}. The official deadline is {{current_deadline}} (original deadline {{original_deadline}}).
+We still need your instructions. This reminder is {{reminder_date}}, counted from the client's reminder rules. The official deadline is {{current_deadline}} (original deadline {{original_deadline}}).
 
 Please send your instructions when you can.
 

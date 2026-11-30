@@ -5,6 +5,7 @@ namespace App;
 use App\Models\EmailTemplate;
 use App\Models\OfficeAction;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Date;
 
 class EmailDraftRenderer
 {
@@ -40,7 +41,7 @@ class EmailDraftRenderer
             '{{extended_deadline}}' => $this->date($officeAction->extended_deadline),
             '{{current_deadline}}' => $this->date($officeAction->currentDeadline()),
             '{{internal_response_date}}' => $this->date($officeAction->internal_response_date),
-            '{{reminder_date}}' => $this->date($officeAction->reminder_date),
+            '{{reminder_date}}' => $this->date($this->reminderDate($officeAction)),
             '{{assignee}}' => $this->text($officeAction->assignee?->name),
             '{{extension_status}}' => $officeAction->extension_status->label(),
             '{{extension_requested_on}}' => $this->date($officeAction->extension_requested_on),
@@ -57,6 +58,13 @@ class EmailDraftRenderer
         }
 
         return $value;
+    }
+
+    private function reminderDate(OfficeAction $officeAction): ?CarbonInterface
+    {
+        $date = $officeAction->nextReminderDate();
+
+        return $date === null ? null : Date::parse($date);
     }
 
     private function date(?CarbonInterface $value): string

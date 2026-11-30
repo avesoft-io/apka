@@ -64,8 +64,9 @@ defineProps<{
                     <div class="min-w-0 flex-1">
                         <div class="font-medium">{{ item.reference }}</div>
                         <div class="text-sm text-[#706f6c] dark:text-[#A1A09A]">
-                            {{ item.client_name }} · reminder
-                            {{ formatDate(item.reminder_date) }} · deadline
+                            {{ item.client_name }} ·
+                            {{ item.due_reminder?.phrase }} ·
+                            {{ formatDate(item.due_reminder?.date) }} · deadline
                             {{ formatDate(item.current_deadline) }}
                         </div>
                     </div>

@@ -38,7 +38,6 @@ trait ValidatesOfficeActionDetails
             'response_period_months' => ['required', 'integer', 'min:1', 'max:12'],
             'original_deadline' => ['nullable', 'date', 'after_or_equal:mailing_date'],
             'internal_response_date' => ['nullable', 'date'],
-            'reminder_date' => ['nullable', 'date'],
         ];
 
         if ($allowNewClient) {
@@ -71,7 +70,6 @@ trait ValidatesOfficeActionDetails
             'applicants' => $this->applicantSelections(),
             'original_deadline' => $this->blankToNull('original_deadline'),
             'internal_response_date' => $this->blankToNull('internal_response_date'),
-            'reminder_date' => $this->blankToNull('reminder_date'),
             'client_id' => $this->filled('client_id') ? $this->integer('client_id') : null,
             'client_reference' => $this->blankToNull('client_reference'),
             'assignee_id' => $this->filled('assignee_id') ? $this->integer('assignee_id') : null,
