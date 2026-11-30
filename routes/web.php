@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApplicantController;
 use App\Http\Controllers\AuthenticatedSessionController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientInstructionController;
@@ -79,6 +80,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
         Route::post('/clients/{client}/instructions', [ClientInstructionController::class, 'store'])->name('clients.instructions.store');
         Route::delete('/clients/{client}/instructions/{instruction}', [ClientInstructionController::class, 'destroy'])->name('clients.instructions.destroy');
+
+        Route::get('/applicants/search', [ApplicantController::class, 'search'])->name('applicants.search');
+        Route::get('/applicants', [ApplicantController::class, 'index'])->name('applicants.index');
+        Route::post('/applicants', [ApplicantController::class, 'store'])->name('applicants.store');
+        Route::get('/applicants/{applicant}', [ApplicantController::class, 'show'])->name('applicants.show');
+        Route::patch('/applicants/{applicant}', [ApplicantController::class, 'update'])->name('applicants.update');
 
         Route::get('/email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');
         Route::patch('/email-templates/{emailTemplate}', [EmailTemplateController::class, 'update'])->name('email-templates.update');

@@ -3,6 +3,7 @@
 use App\CheckingStatus;
 use App\ExtensionStatus;
 use App\Models\Activity;
+use App\Models\Applicant;
 use App\Models\Client;
 use App\Models\EmailTemplate;
 use App\Models\OfficeAction;
@@ -12,56 +13,132 @@ use App\OfficeActionOutcome;
 use App\OfficeActionType;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('stores comma-separated applicant names and rejects the wrong format', function () {
+test('searches applicants and creates a missing name when the office action is logged', function () {
     $organization = Organization::factory()->create();
     $user = User::factory()->for($organization)->create();
     $client = Client::factory()->for($organization)->create();
+    $other = Organization::factory()->create();
+    Applicant::factory()->for($other)->create(['name' => 'Ada Other']);
 
     $this->actingAs($user)->post(route('office-actions.store'), officeActionPayload($client, [
-        'applicant_names' => '',
+        'applicants' => [],
     ]))->assertSessionHasErrors([
-        'applicant_names' => 'Enter the applicant name or names.',
+        'applicants' => 'Choose an applicant, or type a new name and add it.',
     ]);
 
-    foreach (['Ada Lovelace; Alan Turing', "Ada Lovelace\nAlan Turing", 'Ada Lovelace,', ',Ada Lovelace', 'Ada,, Lovelace'] as $names) {
-        $this->post(route('office-actions.store'), officeActionPayload($client, [
-            'applicant_names' => $names,
-        ]))->assertSessionHasErrors([
-            'applicant_names' => 'Separate each applicant name with a comma.',
-        ]);
-    }
+    $this->get(route('applicants.search', ['q' => 'Ada']))
+        ->assertOk()
+        ->assertExactJson(['applicants' => []]);
 
+    expect(Applicant::query()->count())->toBe(0);
     expect(OfficeAction::query()->count())->toBe(0);
 
     $this->post(route('office-actions.store'), officeActionPayload($client, [
-        'applicant_names' => 'Ada Lovelace',
+        'applicants' => [
+            ['id' => null, 'name' => 'Ada Lovelace'],
+        ],
     ]))->assertRedirect();
 
-    expect(OfficeAction::query()->firstOrFail()->applicant_names)->toBe(['Ada Lovelace']);
+    $ada = Applicant::query()->where('name', 'Ada Lovelace')->firstOrFail();
+
+    expect(OfficeAction::query()->firstOrFail()->applicants->pluck('name')->all())->toBe(['Ada Lovelace']);
+
+    $this->get(route('applicants.search', ['q' => 'ada']))
+        ->assertOk()
+        ->assertJsonPath('applicants.0.id', $ada->id)
+        ->assertJsonPath('applicants.0.name', 'Ada Lovelace')
+        ->assertJsonCount(1, 'applicants');
 
     $this->post(route('office-actions.store'), officeActionPayload($client, [
         'paper_number' => '4',
-        'applicant_names' => 'Ada Lovelace, Alan Turing',
+        'applicants' => [
+            ['id' => $ada->id, 'name' => 'Ada Lovelace'],
+            ['id' => null, 'name' => 'Alan Turing'],
+        ],
         'client_reference' => 'CR-1001',
         'application_name' => 'Widget assembly',
     ]))->assertRedirect();
 
     $officeAction = OfficeAction::query()->where('paper_number', '4')->firstOrFail();
+    $ada = Applicant::query()->where('name', 'Ada Lovelace')->firstOrFail();
 
-    expect($officeAction->applicant_names)->toBe(['Ada Lovelace', 'Alan Turing']);
+    expect($officeAction->applicants->pluck('name')->all())->toBe(['Ada Lovelace', 'Alan Turing']);
     expect($officeAction->client_reference)->toBe('CR-1001');
     expect($officeAction->application_name)->toBe('Widget assembly');
-    expect(json_decode((string) $officeAction->getRawOriginal('applicant_names'), true))->toBe([
-        'Ada Lovelace',
-        'Alan Turing',
-    ]);
+    expect(Applicant::query()->where('name', 'Ada Lovelace')->count())->toBe(1);
+    expect($ada->officeActions()->count())->toBe(2);
 
     $this->get(route('office-actions.show', $officeAction))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('officeAction.applicant_names', 'Ada Lovelace, Alan Turing')
+            ->where('officeAction.applicants.0.id', $ada->id)
+            ->where('officeAction.applicants.1.name', 'Alan Turing')
             ->where('officeAction.client_reference', 'CR-1001')
             ->where('officeAction.application_name', 'Widget assembly'));
+
+    $this->patch(route('applicants.update', $ada), [
+        'name' => 'Ada King',
+    ])->assertRedirect(route('applicants.show', $ada));
+
+    expect($officeAction->fresh()->applicantNamesLabel())->toBe('Ada King, Alan Turing');
+
+    $this->get(route('applicants.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('applicants', function ($applicants) use ($ada) {
+                $match = collect($applicants)->firstWhere('id', $ada->id);
+
+                return is_array($match)
+                    && $match['name'] === 'Ada King'
+                    && $match['office_actions_count'] === 2;
+            }));
+
+    $this->post(route('applicants.store'), [
+        'name' => 'Ada King',
+    ])->assertSessionHasErrors('name');
+});
+
+test('keeps applicant search and the applicant list inside the firm', function () {
+    $organization = Organization::factory()->create();
+    $other = Organization::factory()->create();
+    $user = User::factory()->for($organization)->create();
+    $outsider = User::factory()->for($other)->create();
+    $client = Client::factory()->for($organization)->create();
+    $applicant = Applicant::factory()->for($organization)->create(['name' => 'Ada Lovelace']);
+    $foreign = Applicant::factory()->for($other)->create(['name' => 'Ada Lovelace']);
+
+    $this->actingAs($outsider)->get(route('applicants.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('applicants', function ($applicants) use ($applicant, $foreign) {
+                $rows = collect($applicants);
+
+                return $rows->contains('id', $foreign->id)
+                    && ! $rows->contains('id', $applicant->id);
+            }));
+
+    $search = $this->get(route('applicants.search', ['q' => 'Ada']))
+        ->assertOk()
+        ->json('applicants');
+
+    expect(collect($search)->pluck('id')->all())->toBe([$foreign->id]);
+
+    $this->get(route('applicants.show', $applicant))->assertNotFound();
+    $this->patch(route('applicants.update', $applicant), [
+        'name' => 'Ada King',
+    ])->assertNotFound();
+    expect($applicant->refresh()->name)->toBe('Ada Lovelace');
+
+    $this->actingAs($user)->post(route('office-actions.store'), officeActionPayload($client, [
+        'applicants' => [
+            ['id' => $foreign->id, 'name' => 'Ada Lovelace'],
+        ],
+    ]))->assertSessionHasErrors('applicants.0.id');
+
+    expect(OfficeAction::query()->count())->toBe(0);
+    expect($applicant->officeActions()->count())->toBe(0);
+    expect($foreign->officeActions()->count())->toBe(0);
 });
 
 test('requires an application number or an HCI reference', function () {
@@ -577,7 +654,10 @@ function officeActionPayload(Client $client, array $overrides = []): array
         'client_id' => $client->id,
         'application_number' => 'PH/1/2024/000123',
         'hci_reference' => 'HCI-1001',
-        'applicant_names' => 'Ada Lovelace, Alan Turing',
+        'applicants' => [
+            ['id' => null, 'name' => 'Ada Lovelace'],
+            ['id' => null, 'name' => 'Alan Turing'],
+        ],
         'paper_number' => '3',
         'type' => OfficeActionType::Ser->value,
         'mailing_date' => '2026-01-05',

@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $user = $this->actor($request);
 
         $upcoming = OfficeAction::query()
-            ->with(['client', 'assignee'])
+            ->with(['client', 'assignee', 'applicants'])
             ->open()
             ->assignedTo($user)
             ->whereNull('filing_date')
@@ -28,7 +28,7 @@ class DashboardController extends Controller
             ->all();
 
         $reminders = OfficeAction::query()
-            ->with(['client', 'assignee'])
+            ->with(['client', 'assignee', 'applicants'])
             ->followUps()
             ->assignedTo($user)
             ->orderByCurrentDeadline()

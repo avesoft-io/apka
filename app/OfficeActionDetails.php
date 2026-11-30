@@ -2,13 +2,12 @@
 
 namespace App;
 
-use App\Rules\CommaSeparatedNames;
 use InvalidArgumentException;
 
 final class OfficeActionDetails
 {
     /**
-     * @param  list<string>  $applicantNames
+     * @param  list<array{id: int|null, name: string}>  $applicants
      */
     public function __construct(
         public ?int $clientId,
@@ -17,7 +16,7 @@ final class OfficeActionDetails
         public ?string $applicationNumber,
         public ?string $applicationName,
         public ?string $hciReference,
-        public array $applicantNames,
+        public array $applicants,
         public string $paperNumber,
         public string $type,
         public string $mailingDate,
@@ -40,7 +39,7 @@ final class OfficeActionDetails
             applicationNumber: self::nullableString($data['application_number'] ?? null),
             applicationName: self::nullableString($data['application_name'] ?? null),
             hciReference: self::nullableString($data['hci_reference'] ?? null),
-            applicantNames: self::applicantNames($data['applicant_names'] ?? null),
+            applicants: self::applicants($data['applicants'] ?? null),
             paperNumber: self::requiredString($data['paper_number'] ?? null, 'paper_number'),
             type: self::requiredString($data['type'] ?? null, 'type'),
             mailingDate: self::requiredString($data['mailing_date'] ?? null, 'mailing_date'),
@@ -77,18 +76,34 @@ final class OfficeActionDetails
     }
 
     /**
-     * @return list<string>
+     * @return list<array{id: int|null, name: string}>
      */
-    private static function applicantNames(mixed $value): array
+    private static function applicants(mixed $value): array
     {
-        $string = self::nullableString(is_scalar($value) ? (string) $value : null);
-        $names = $string === null ? [] : CommaSeparatedNames::names($string);
-
-        if ($names === []) {
-            throw new InvalidArgumentException('applicant_names is required.');
+        if (! is_array($value) || $value === []) {
+            throw new InvalidArgumentException('applicants is required.');
         }
 
-        return $names;
+        $applicants = [];
+
+        foreach ($value as $applicant) {
+            if (! is_array($applicant)) {
+                throw new InvalidArgumentException('applicants is required.');
+            }
+
+            $name = self::nullableString($applicant['name'] ?? null);
+
+            if ($name === null) {
+                throw new InvalidArgumentException('applicants is required.');
+            }
+
+            $applicants[] = [
+                'id' => self::nullableInt($applicant['id'] ?? null),
+                'name' => $name,
+            ];
+        }
+
+        return $applicants;
     }
 
     private static function requiredString(mixed $value, string $field): string

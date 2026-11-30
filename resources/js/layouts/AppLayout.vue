@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { index as applicantIndex } from '@/actions/App/Http/Controllers/ApplicantController';
 import { index as clientIndex } from '@/actions/App/Http/Controllers/ClientController';
 import { index as dashboard } from '@/actions/App/Http/Controllers/DashboardController';
 import { index as templateIndex } from '@/actions/App/Http/Controllers/EmailTemplateController';
@@ -19,6 +20,7 @@ const links = computed(() => {
         { label: 'Dashboard', href: dashboard.url() },
         { label: 'Office Actions', href: officeActionIndex.url() },
         { label: 'Clients', href: clientIndex.url() },
+        { label: 'Applicants', href: applicantIndex.url() },
         { label: 'Email templates', href: templateIndex.url() },
     ];
 

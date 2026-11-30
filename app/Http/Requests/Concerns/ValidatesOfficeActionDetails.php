@@ -4,7 +4,6 @@ namespace App\Http\Requests\Concerns;
 
 use App\Models\User;
 use App\OfficeActionType;
-use App\Rules\CommaSeparatedNames;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -30,7 +29,9 @@ trait ValidatesOfficeActionDetails
             'application_number' => ['nullable', 'string', 'max:100', 'required_without:hci_reference'],
             'application_name' => ['nullable', 'string', 'max:255'],
             'hci_reference' => ['nullable', 'string', 'max:100', 'required_without:application_number'],
-            'applicant_names' => ['required', 'string', 'max:2000', new CommaSeparatedNames],
+            'applicants' => ['required', 'array', 'min:1'],
+            'applicants.*.id' => ['nullable', 'integer', $this->sameFirm('applicants')],
+            'applicants.*.name' => ['required', 'string', 'max:255'],
             'paper_number' => ['required', 'string', 'max:50'],
             'type' => ['required', Rule::enum(OfficeActionType::class)],
             'mailing_date' => ['required', 'date'],
@@ -67,7 +68,7 @@ trait ValidatesOfficeActionDetails
             'application_number' => $this->blankToNull('application_number'),
             'application_name' => $this->blankToNull('application_name'),
             'hci_reference' => $this->blankToNull('hci_reference'),
-            'applicant_names' => $this->blankToNull('applicant_names'),
+            'applicants' => $this->applicantSelections(),
             'original_deadline' => $this->blankToNull('original_deadline'),
             'internal_response_date' => $this->blankToNull('internal_response_date'),
             'reminder_date' => $this->blankToNull('reminder_date'),
@@ -76,6 +77,42 @@ trait ValidatesOfficeActionDetails
             'assignee_id' => $this->filled('assignee_id') ? $this->integer('assignee_id') : null,
             'new_client_name' => $this->blankToNull('new_client_name'),
         ]);
+    }
+
+    /**
+     * @return list<array{id: int|null, name: string}>
+     */
+    protected function applicantSelections(): array
+    {
+        $applicants = $this->input('applicants');
+
+        if (! is_array($applicants)) {
+            return [];
+        }
+
+        $selections = [];
+
+        foreach ($applicants as $applicant) {
+            if (! is_array($applicant)) {
+                continue;
+            }
+
+            $rawName = $applicant['name'] ?? null;
+            $name = is_string($rawName) ? trim($rawName) : '';
+            $rawId = $applicant['id'] ?? null;
+            $id = is_numeric($rawId) ? (int) $rawId : null;
+
+            if ($name === '') {
+                continue;
+            }
+
+            $selections[] = [
+                'id' => $id,
+                'name' => $name,
+            ];
+        }
+
+        return $selections;
     }
 
     protected function blankToNull(string $key): ?string
@@ -93,7 +130,11 @@ trait ValidatesOfficeActionDetails
         return [
             'application_number.required_without' => 'Enter an application number or an HCI reference.',
             'hci_reference.required_without' => 'Enter an application number or an HCI reference.',
-            'applicant_names.required' => 'Enter the applicant name or names.',
+            'applicants.required' => 'Choose an applicant, or type a new name and add it.',
+            'applicants.min' => 'Choose an applicant, or type a new name and add it.',
+            'applicants.*.name.required' => 'Enter an applicant name.',
+            'applicants.*.name.max' => 'Enter an applicant name of 255 characters or fewer.',
+            'applicants.*.id.exists' => 'Choose an applicant from this firm.',
             'client_id.required_without' => 'Choose a client or enter a new client name.',
             'new_client_name.required_without' => 'Choose a client or enter a new client name.',
         ];

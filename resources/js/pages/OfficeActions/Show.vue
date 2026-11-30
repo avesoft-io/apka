@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { show as showApplicant } from '@/actions/App/Http/Controllers/ApplicantController';
 import { show as showClient } from '@/actions/App/Http/Controllers/ClientController';
 import { update as updateAssignment } from '@/actions/App/Http/Controllers/OfficeActionAssignmentController';
 import { update as updateOfficeAction } from '@/actions/App/Http/Controllers/OfficeActionController';
@@ -16,6 +17,7 @@ import {
     requestExtension,
     withdrawExtension,
 } from '@/actions/App/Http/Controllers/OfficeActionWorkflowController';
+import ApplicantSearch from '@/components/ApplicantSearch.vue';
 import FormError from '@/components/FormError.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate } from '@/lib/dates';
@@ -64,7 +66,10 @@ const details = useForm({
     application_number: props.officeAction.application_number ?? '',
     application_name: props.officeAction.application_name ?? '',
     hci_reference: props.officeAction.hci_reference ?? '',
-    applicant_names: props.officeAction.applicant_names ?? '',
+    applicants: props.officeAction.applicants.map((person) => ({
+        id: person.id,
+        name: person.name,
+    })),
     paper_number: props.officeAction.paper_number,
     type: props.officeAction.type,
     mailing_date: props.officeAction.mailing_date ?? '',
@@ -319,8 +324,9 @@ const checkingOptions = [
                 <p v-if="officeAction.application_name" :class="mutedClass">
                     {{ officeAction.application_name }}
                 </p>
-                <p v-if="officeAction.applicant_names" :class="mutedClass">
-                    Applicants: {{ officeAction.applicant_names }}
+                <p v-if="officeAction.applicants.length > 0" :class="mutedClass">
+                    Applicants:
+                    <template v-for="(person, index) in officeAction.applicants" :key="person.id"><Link :href="showApplicant.url(person.id)" class="underline">{{ person.name }}</Link><span v-if="index < officeAction.applicants.length - 1">, </span></template>
                 </p>
                 <p v-if="officeAction.next_step" class="text-sm">
                     {{ officeAction.next_step }}
@@ -1026,20 +1032,13 @@ const checkingOptions = [
                             />
                         </label>
                     </div>
-                    <label :class="labelClass">
-                        Applicant name(s)
-                        <textarea
-                            v-model="details.applicant_names"
-                            rows="3"
-                            :class="inputClass"
-                            required
+                    <div class="flex flex-col gap-1 text-sm">
+                        <span>Applicant name(s)</span>
+                        <ApplicantSearch
+                            v-model="details.applicants"
+                            :errors="details.errors"
                         />
-                        <span :class="mutedClass">
-                            Separate each name with a comma. One name does not
-                            need a comma.
-                        </span>
-                    </label>
-                    <FormError :message="details.errors.applicant_names" />
+                    </div>
                     <label :class="labelClass">
                         Paper number
                         <input

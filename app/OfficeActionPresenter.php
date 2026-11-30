@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Models\Activity;
+use App\Models\Applicant;
 use App\Models\Client;
 use App\Models\ClientInstruction;
 use App\Models\OfficeAction;
@@ -20,7 +21,7 @@ class OfficeActionPresenter
      */
     public function summary(OfficeAction $officeAction): array
     {
-        $officeAction->loadMissing(['client', 'assignee']);
+        $officeAction->loadMissing(['client', 'assignee', 'applicants']);
         $deadline = $officeAction->currentDeadline();
         $overdue = $officeAction->outcome === OfficeActionOutcome::Open
             && $officeAction->filing_date === null
@@ -34,7 +35,7 @@ class OfficeActionPresenter
             'application_number' => $officeAction->application_number,
             'application_name' => $officeAction->application_name,
             'hci_reference' => $officeAction->hci_reference,
-            'applicant_names' => $this->applicantNames($officeAction->applicant_names),
+            'applicant_names' => $officeAction->applicantNamesLabel(),
             'reference' => $officeAction->referenceLabel(),
             'paper_number' => $officeAction->paper_number,
             'type' => $officeAction->type->value,
@@ -85,6 +86,13 @@ class OfficeActionPresenter
             'filing_date' => $this->date($officeAction->filing_date),
             'filing_reported_on' => $this->date($officeAction->filing_reported_on),
             'abandon_reason' => $officeAction->abandon_reason,
+            'applicants' => $officeAction->applicants
+                ->map(fn (Applicant $applicant): array => [
+                    'id' => $applicant->id,
+                    'name' => $applicant->name,
+                ])
+                ->values()
+                ->all(),
             'checklist' => $this->workflow->checklist($officeAction),
             'filing_blockers' => $this->workflow->filingBlockers($officeAction),
             'standing_instructions' => $officeAction->client->instructions
@@ -166,18 +174,6 @@ class OfficeActionPresenter
         }
 
         return $history;
-    }
-
-    /**
-     * @param  list<string>|null  $names
-     */
-    private function applicantNames(?array $names): ?string
-    {
-        if ($names === null || $names === []) {
-            return null;
-        }
-
-        return implode(', ', $names);
     }
 
     private function date(mixed $value): ?string
