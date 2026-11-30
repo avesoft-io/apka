@@ -106,7 +106,6 @@ class OfficeActionController extends Controller
                 'response_period_months' => $details->responsePeriodMonths,
                 'original_deadline' => $deadline,
                 'internal_response_date' => $details->internalResponseDate,
-                'reminder_date' => $details->reminderDate,
                 'assignee_id' => $details->assigneeId,
                 'assigned_by_id' => $details->assigneeId !== null ? $actor->id : null,
                 'logged_by_id' => $actor->id,
@@ -126,7 +125,6 @@ class OfficeActionController extends Controller
                 'response_period_months',
                 'original_deadline',
                 'internal_response_date',
-                'reminder_date',
                 'assignee_id',
             ], [
                 'applicant_names' => $officeAction->applicantNamesLabel(),
@@ -210,7 +208,6 @@ class OfficeActionController extends Controller
             'response_period_months' => $details->responsePeriodMonths,
             'original_deadline' => $deadline,
             'internal_response_date' => $details->internalResponseDate,
-            'reminder_date' => $details->reminderDate,
         ]);
 
         $applicants->sync($officeAction, $details->applicants);

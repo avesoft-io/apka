@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\CheckingStatus;
 use App\ClientApprovalStatus;
+use App\ClientReminders;
 use App\ExtensionStatus;
 use App\Models\Concerns\BelongsToOrganization;
 use App\OfficeActionOutcome;
@@ -32,9 +33,8 @@ use Illuminate\Support\Facades\Date;
  * @property int $response_period_months
  * @property CarbonInterface $original_deadline
  * @property CarbonInterface|null $internal_response_date
- * @property CarbonInterface|null $reminder_date
  * @property CarbonInterface|null $reminder_sent_on
- * @property CarbonInterface|null $reminder_sent_for
+ * @property list<string>|null $reminders_sent
  * @property CarbonInterface|null $extended_deadline
  * @property ExtensionStatus $extension_status
  * @property CarbonInterface|null $extension_requested_on
@@ -77,9 +77,8 @@ use Illuminate\Support\Facades\Date;
     'response_period_months',
     'original_deadline',
     'internal_response_date',
-    'reminder_date',
     'reminder_sent_on',
-    'reminder_sent_for',
+    'reminders_sent',
     'extended_deadline',
     'extension_status',
     'extension_requested_on',
@@ -121,9 +120,8 @@ class OfficeAction extends Model
             'response_period_months' => 'integer',
             'original_deadline' => 'date',
             'internal_response_date' => 'date',
-            'reminder_date' => 'date',
             'reminder_sent_on' => 'date',
-            'reminder_sent_for' => 'date',
+            'reminders_sent' => 'array',
             'extended_deadline' => 'date',
             'extension_status' => ExtensionStatus::class,
             'extension_requested_on' => 'date',
@@ -159,6 +157,27 @@ class OfficeAction extends Model
         }
 
         return $this->original_deadline;
+    }
+
+    /**
+     * @return list<array{key: string, label: string, phrase: string, date: string, sent: bool}>
+     */
+    public function reminderSchedule(): array
+    {
+        return app(ClientReminders::class)->schedule($this);
+    }
+
+    /**
+     * @return array{phrase: string, date: string}|null
+     */
+    public function dueReminder(): ?array
+    {
+        return app(ClientReminders::class)->due($this);
+    }
+
+    public function nextReminderDate(): ?string
+    {
+        return app(ClientReminders::class)->nextDate($this);
     }
 
     public function referenceLabel(): string
@@ -258,13 +277,13 @@ class OfficeAction extends Model
      */
     public function scopeFollowUps(Builder $query): Builder
     {
-        return $query->open()
-            ->whereNotNull('reminder_date')
-            ->whereDate('reminder_date', '<=', today())
-            ->where(function (Builder $inner): void {
-                $inner->whereNull('reminder_sent_for')
-                    ->orWhereColumn('reminder_sent_for', '!=', 'reminder_date');
-            });
+        $ids = app(ClientReminders::class)->dueIds();
+
+        if ($ids === []) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->whereKey($ids);
     }
 
     /**

@@ -76,7 +76,6 @@ const details = useForm({
     response_period_months: props.officeAction.response_period_months,
     original_deadline: props.officeAction.original_deadline ?? '',
     internal_response_date: props.officeAction.internal_response_date ?? '',
-    reminder_date: props.officeAction.reminder_date ?? '',
 });
 
 const assignment = useForm({
@@ -210,7 +209,6 @@ function saveDetails() {
             hci_reference: data.hci_reference || null,
             original_deadline: data.original_deadline || null,
             internal_response_date: data.internal_response_date || null,
-            reminder_date: data.reminder_date || null,
         }))
         .patch(updateOfficeAction.url(id.value));
 }
@@ -812,10 +810,19 @@ const checkingOptions = [
                                 }}
                             </dd>
                         </div>
-                        <div>
-                            <dt :class="mutedClass">Reminder date</dt>
+                        <div
+                            v-for="item in officeAction.reminders"
+                            :key="item.key"
+                        >
+                            <dt :class="mutedClass">{{ item.label }}</dt>
                             <dd>
-                                {{ formatDate(officeAction.reminder_date) }}
+                                {{ formatDate(item.date) }}
+                                <span :class="mutedClass">
+                                    · {{ item.phrase }}
+                                </span>
+                                <span v-if="item.sent" :class="mutedClass">
+                                    · sent
+                                </span>
                             </dd>
                         </div>
                     </dl>
@@ -899,7 +906,7 @@ const checkingOptions = [
                     </div>
 
                     <button
-                        v-if="canEdit && officeAction.reminder_date"
+                        v-if="canEdit && officeAction.due_reminder"
                         type="button"
                         :class="buttonSecondaryClass"
                         class="self-start"
@@ -1100,20 +1107,13 @@ const checkingOptions = [
                     <p :class="mutedClass">
                         Leave the official deadline blank to calculate it from
                         the mailing date and response period. An extended
-                        deadline stays visible separately.
+                        deadline stays visible separately. Reminders are counted
+                        from the deadline using the client's reminder rules.
                     </p>
                     <label :class="labelClass">
                         Internal response date
                         <input
                             v-model="details.internal_response_date"
-                            type="date"
-                            :class="inputClass"
-                        />
-                    </label>
-                    <label :class="labelClass">
-                        Reminder date
-                        <input
-                            v-model="details.reminder_date"
                             type="date"
                             :class="inputClass"
                         />

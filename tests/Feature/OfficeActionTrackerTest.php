@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\OfficeActionOutcome;
 use App\OfficeActionType;
+use App\ReminderRule;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('searches applicants and creates a missing name when the office action is logged', function () {
@@ -396,15 +397,26 @@ test('closes an office action when the client instructs abandonment', function (
 
 test('shows a due reminder until it is marked sent', function () {
     $staff = User::factory()->create();
-    OfficeAction::factory()->assignedTo($staff)->create([
-        'reminder_date' => now()->toDateString(),
+    $deadline = now()->addWeeks(4)->toDateString();
+    $officeAction = OfficeAction::factory()->assignedTo($staff)->create([
+        'mailing_date' => now()->subMonth()->toDateString(),
+        'original_deadline' => $deadline,
     ]);
+    $firstReminder = ReminderRule::first()->before($officeAction->currentDeadline())->toDateString();
 
     $this->actingAs($staff)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->has('reminders', 1));
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reminders', 1)
+            ->where('reminders.0.due_reminder.date', $firstReminder)
+            ->where('reminders.0.due_reminder.phrase', '4 weeks before the deadline'));
 
-    $officeAction = OfficeAction::query()->firstOrFail();
+    $this->get(route('office-actions.show', $officeAction))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('officeAction.reminders.0.phrase', '4 weeks before the deadline')
+            ->where('officeAction.reminders.0.date', $firstReminder)
+            ->where('officeAction.reminders.1.phrase', '1 week before the deadline')
+            ->where('officeAction.reminders.2.phrase', '3 working days before the deadline'));
 
     $this->patch(route('office-actions.reminder.update', $officeAction))->assertRedirect();
 

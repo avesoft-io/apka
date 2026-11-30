@@ -46,7 +46,9 @@ class OfficeActionExportController extends Controller
             'Extension',
             'Current deadline',
             'Internal response date',
-            'Reminder date',
+            'First reminder',
+            'Second reminder',
+            'Third reminder',
             'Assignee',
             'Status',
             'Checking',
@@ -75,7 +77,9 @@ class OfficeActionExportController extends Controller
                 $this->cell($summary['extension_label'] ?? null),
                 $this->cell($summary['current_deadline'] ?? null),
                 $this->cell($summary['internal_response_date'] ?? null),
-                $this->cell($summary['reminder_date'] ?? null),
+                $this->cell($this->reminderDate($summary['reminders'] ?? null, 'first')),
+                $this->cell($this->reminderDate($summary['reminders'] ?? null, 'second')),
+                $this->cell($this->reminderDate($summary['reminders'] ?? null, 'third')),
                 $this->cell($summary['assignee_name'] ?? null),
                 $this->cell($summary['status'] ?? null),
                 $this->cell(CheckingStatus::tryFrom($this->cell($summary['checking_status'] ?? null))?->label()),
@@ -91,6 +95,21 @@ class OfficeActionExportController extends Controller
             'office-actions-'.$list->value.'-'.today()->toDateString().'.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         )->deleteFileAfterSend(true);
+    }
+
+    private function reminderDate(mixed $reminders, string $key): ?string
+    {
+        if (! is_array($reminders)) {
+            return null;
+        }
+
+        foreach ($reminders as $reminder) {
+            if (is_array($reminder) && ($reminder['key'] ?? null) === $key && is_string($reminder['date'] ?? null)) {
+                return $reminder['date'];
+            }
+        }
+
+        return null;
     }
 
     private function cell(mixed $value): string

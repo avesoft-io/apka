@@ -48,7 +48,8 @@ class OfficeActionPresenter
             'extension_status' => $officeAction->extension_status->value,
             'extension_label' => $officeAction->extension_status->label(),
             'internal_response_date' => $this->date($officeAction->internal_response_date),
-            'reminder_date' => $this->date($officeAction->reminder_date),
+            'reminders' => $officeAction->reminderSchedule(),
+            'due_reminder' => $officeAction->dueReminder(),
             'assignee_id' => $officeAction->assignee_id,
             'assignee_name' => $officeAction->assignee?->name,
             'status' => $this->workflow->statusLabel($officeAction),
@@ -271,6 +272,17 @@ class OfficeActionPresenter
             return $value.' before the deadline';
         }
 
+        if ($field === 'reminders_sent' && is_string($value)) {
+            $dates = array_map(
+                fn (string $date): string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1
+                    ? Date::parse($date)->format('j M Y')
+                    : $date,
+                array_map(trim(...), explode(',', $value)),
+            );
+
+            return implode(', ', $dates);
+        }
+
         if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
             return Date::parse($value)->format('j M Y');
         }
@@ -309,6 +321,7 @@ class OfficeActionPresenter
         'reminder_date' => 'Reminder date',
         'reminder_sent_on' => 'Reminder sent on',
         'reminder_sent_for' => 'Reminder covered',
+        'reminders_sent' => 'Reminders sent',
         'extended_deadline' => 'Extended deadline',
         'extension_status' => 'Extension',
         'extension_requested_on' => 'Extension requested on',

@@ -2,6 +2,9 @@
 
 namespace App;
 
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Date;
+
 final class ReminderRule
 {
     public function __construct(
@@ -32,6 +35,33 @@ final class ReminderRule
     public function phrase(): string
     {
         return $this->offset().' before the deadline';
+    }
+
+    public function before(CarbonInterface $deadline): CarbonInterface
+    {
+        $date = Date::parse($deadline)->startOfDay();
+
+        if ($this->unit === ReminderUnit::Weeks) {
+            return $date->subWeeks($this->amount);
+        }
+
+        if ($this->unit === ReminderUnit::Days) {
+            return $date->subDays($this->amount);
+        }
+
+        $remaining = $this->amount;
+
+        while ($remaining > 0) {
+            $date = $date->subDay();
+
+            if ($date->isWeekend()) {
+                continue;
+            }
+
+            $remaining--;
+        }
+
+        return $date;
     }
 
     public static function fromStored(?string $value, self $fallback): self

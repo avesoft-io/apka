@@ -32,7 +32,7 @@ enum OfficeActionList: string
         return match ($this) {
             self::Mine => 'Office actions assigned to you.',
             self::Upcoming => 'Open responses with an official deadline in the next 30 days, including overdue items.',
-            self::FollowUps => 'Reminder dates that are due and have not been marked sent.',
+            self::FollowUps => 'Client reminders that are due and have not been marked sent.',
             self::WaitingInstructions => 'Reported to the client, still waiting for instructions.',
             self::ForChecking => 'Drafts marked for checking or sent back for revision.',
             self::ReadyToFile => 'Checks and approvals are done, and the response has not been filed.',

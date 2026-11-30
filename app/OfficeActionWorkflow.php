@@ -399,15 +399,20 @@ class OfficeActionWorkflow
     {
         $this->ensureOpen($officeAction);
 
-        if ($officeAction->reminder_date === null) {
+        $due = $officeAction->dueReminder();
+
+        if ($due === null) {
             throw ValidationException::withMessages([
-                'reminder' => 'Set a reminder date first.',
+                'reminder' => 'No reminder is due.',
             ]);
         }
 
+        $sent = is_array($officeAction->reminders_sent) ? $officeAction->reminders_sent : [];
+        $sent[] = $due['date'];
+
         $officeAction->fill([
             'reminder_sent_on' => today()->toDateString(),
-            'reminder_sent_for' => $officeAction->reminder_date->toDateString(),
+            'reminders_sent' => array_values(array_unique($sent)),
         ]);
 
         $this->activities->updated($officeAction, $actor, $officeAction->client_id);
@@ -515,7 +520,7 @@ class OfficeActionWorkflow
             'label' => 'Wait for instructions and follow up',
             'detail' => $recorded
                 ? 'Instructions recorded '.$this->displayDate($officeAction->instructions_received_on).'.'
-                : 'Set a reminder date and record the client\'s instructions when they come in.',
+                : 'Reminders follow the client\'s rules. Record the client\'s instructions when they come in.',
             'complete' => $recorded,
         ];
     }

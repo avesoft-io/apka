@@ -130,6 +130,10 @@ class ActivityLogger
             return $this->applicantNames($value);
         }
 
+        if ($field === 'reminders_sent') {
+            return $this->reminderDates($value);
+        }
+
         if ($value instanceof BackedEnum) {
             $value = $value->value;
         }
@@ -155,6 +159,28 @@ class ActivityLogger
         }
 
         return $value;
+    }
+
+    private function reminderDates(mixed $value): ?string
+    {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : [$value];
+        }
+
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $dates = [];
+
+        foreach ($value as $date) {
+            if (is_string($date) && $date !== '') {
+                $dates[] = substr($date, 0, 10);
+            }
+        }
+
+        return $dates === [] ? null : implode(', ', $dates);
     }
 
     private function applicantNames(mixed $value): ?string
