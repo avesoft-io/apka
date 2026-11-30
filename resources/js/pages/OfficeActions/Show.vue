@@ -324,9 +324,19 @@ const checkingOptions = [
                 <p v-if="officeAction.application_name" :class="mutedClass">
                     {{ officeAction.application_name }}
                 </p>
-                <p v-if="officeAction.applicants.length > 0" :class="mutedClass">
+                <p
+                    v-if="officeAction.applicants.length > 0"
+                    :class="mutedClass"
+                >
                     Applicants:
-                    <template v-for="(person, index) in officeAction.applicants" :key="person.id"><Link :href="showApplicant.url(person.id)" class="underline">{{ person.name }}</Link><span v-if="index < officeAction.applicants.length - 1">, </span></template>
+                    <Link
+                        v-for="person in officeAction.applicants"
+                        :key="person.id"
+                        :href="showApplicant.url(person.id)"
+                        class="underline not-last:after:content-[',_']"
+                    >
+                        {{ person.name }}
+                    </Link>
                 </p>
                 <p v-if="officeAction.next_step" class="text-sm">
                     {{ officeAction.next_step }}

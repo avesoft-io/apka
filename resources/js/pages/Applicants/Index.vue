@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { show, store } from '@/actions/App/Http/Controllers/ApplicantController';
+import {
+    show,
+    store,
+} from '@/actions/App/Http/Controllers/ApplicantController';
 import FormError from '@/components/FormError.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {

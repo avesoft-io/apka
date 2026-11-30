@@ -88,7 +88,9 @@ onBeforeUnmount(() => {
 });
 
 function sameName(left: string, right: string): boolean {
-    return left.localeCompare(right, undefined, { sensitivity: 'accent' }) === 0;
+    return (
+        left.localeCompare(right, undefined, { sensitivity: 'accent' }) === 0
+    );
 }
 
 async function lookup(term: string): Promise<void> {
