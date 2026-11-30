@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -25,7 +26,6 @@ use Illuminate\Support\Facades\Date;
  * @property string|null $application_number
  * @property string|null $application_name
  * @property string|null $hci_reference
- * @property list<string>|null $applicant_names
  * @property string $paper_number
  * @property OfficeActionType $type
  * @property CarbonInterface $mailing_date
@@ -71,7 +71,6 @@ use Illuminate\Support\Facades\Date;
     'application_number',
     'application_name',
     'hci_reference',
-    'applicant_names',
     'paper_number',
     'type',
     'mailing_date',
@@ -117,7 +116,6 @@ class OfficeAction extends Model
     protected function casts(): array
     {
         return [
-            'applicant_names' => 'array',
             'type' => OfficeActionType::class,
             'mailing_date' => 'date',
             'response_period_months' => 'integer',
@@ -175,6 +173,32 @@ class OfficeAction extends Model
         }
 
         return implode(' · ', $parts);
+    }
+
+    public function applicantNamesLabel(): ?string
+    {
+        $this->loadMissing('applicants');
+
+        $names = $this->applicants
+            ->pluck('name')
+            ->filter(fn (mixed $name): bool => is_string($name) && $name !== '')
+            ->values();
+
+        if ($names->isEmpty()) {
+            return null;
+        }
+
+        return $names->implode(', ');
+    }
+
+    /**
+     * @return BelongsToMany<Applicant, $this>
+     */
+    public function applicants(): BelongsToMany
+    {
+        return $this->belongsToMany(Applicant::class)
+            ->withPivot('position')
+            ->orderByPivot('position');
     }
 
     /**

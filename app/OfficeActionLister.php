@@ -13,7 +13,7 @@ class OfficeActionLister
      */
     public function query(OfficeActionList $list, User $user, ?int $clientId, ?int $assigneeId): Builder
     {
-        $query = OfficeAction::query()->with(['client', 'assignee']);
+        $query = OfficeAction::query()->with(['client', 'assignee', 'applicants']);
 
         match ($list) {
             OfficeActionList::Mine => $query->open()->assignedTo($user)->orderByCurrentDeadline(),

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { store } from '@/actions/App/Http/Controllers/OfficeActionController';
+import ApplicantSearch from '@/components/ApplicantSearch.vue';
 import FormError from '@/components/FormError.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { buttonClass, inputClass, labelClass, mutedClass } from '@/lib/ui';
-import type { NamedOption, TypeOption } from '@/types/tracker';
+import type { ApplicantChoice, NamedOption, TypeOption } from '@/types/tracker';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -24,7 +25,7 @@ const form = useForm({
     application_number: '',
     application_name: '',
     hci_reference: '',
-    applicant_names: '',
+    applicants: [] as ApplicantChoice[],
     paper_number: '',
     type: props.types[0]?.value ?? 'SER',
     mailing_date: page.props.today,
@@ -134,20 +135,13 @@ function submit() {
             <FormError :message="form.errors.application_name" />
             <FormError :message="form.errors.hci_reference" />
 
-            <label :class="labelClass">
-                Applicant name(s)
-                <textarea
-                    v-model="form.applicant_names"
-                    rows="3"
-                    :class="inputClass"
-                    required
+            <div class="flex flex-col gap-1 text-sm">
+                <span>Applicant name(s)</span>
+                <ApplicantSearch
+                    v-model="form.applicants"
+                    :errors="form.errors"
                 />
-                <span :class="mutedClass">
-                    Separate each name with a comma. One name does not need a
-                    comma.
-                </span>
-            </label>
-            <FormError :message="form.errors.applicant_names" />
+            </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <label :class="labelClass">

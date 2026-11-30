@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\ApplicantRegistry;
 use App\CheckingStatus;
 use App\ClientApprovalStatus;
 use App\ExtensionStatus;
@@ -30,6 +31,15 @@ class OfficeActionFactory extends Factory
             if ($client instanceof Client) {
                 $officeAction->organization_id = $client->organization_id;
             }
+        })->afterCreating(function (OfficeAction $officeAction): void {
+            if ($officeAction->applicants()->exists()) {
+                return;
+            }
+
+            app(ApplicantRegistry::class)->sync($officeAction, [
+                ['id' => null, 'name' => fake()->name()],
+                ['id' => null, 'name' => fake()->name()],
+            ]);
         });
     }
 
@@ -46,7 +56,6 @@ class OfficeActionFactory extends Factory
             'application_number' => fake()->numerify('PH/1/####/######'),
             'application_name' => fake()->optional()->words(3, true),
             'hci_reference' => fake()->bothify('HCI-####'),
-            'applicant_names' => [fake()->name(), fake()->name()],
             'paper_number' => (string) fake()->numberBetween(1, 12),
             'type' => fake()->randomElement(OfficeActionType::cases()),
             'mailing_date' => $mailing->toDateString(),

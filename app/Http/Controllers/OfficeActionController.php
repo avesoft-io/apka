@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\ActivityLogger;
+use App\ApplicantRegistry;
 use App\EmailDraftRenderer;
 use App\Http\Requests\StoreOfficeActionRequest;
 use App\Http\Requests\UpdateOfficeActionRequest;
@@ -71,12 +72,12 @@ class OfficeActionController extends Controller
         ]);
     }
 
-    public function store(StoreOfficeActionRequest $request, ActivityLogger $activities): RedirectResponse
+    public function store(StoreOfficeActionRequest $request, ActivityLogger $activities, ApplicantRegistry $applicants): RedirectResponse
     {
         $details = OfficeActionDetails::from($request->validated());
         $actor = $this->actor($request);
 
-        $officeAction = DB::transaction(function () use ($details, $actor, $activities): OfficeAction {
+        $officeAction = DB::transaction(function () use ($details, $actor, $activities, $applicants): OfficeAction {
             $clientId = $details->clientId;
 
             if ($clientId === null) {
@@ -99,7 +100,6 @@ class OfficeActionController extends Controller
                 'application_number' => $details->applicationNumber,
                 'application_name' => $details->applicationName,
                 'hci_reference' => $details->hciReference,
-                'applicant_names' => $details->applicantNames,
                 'paper_number' => $details->paperNumber,
                 'type' => $details->type,
                 'mailing_date' => $details->mailingDate,
@@ -112,13 +112,14 @@ class OfficeActionController extends Controller
                 'logged_by_id' => $actor->id,
             ]);
 
+            $applicants->sync($officeAction, $details->applicants);
+
             $activities->created($officeAction, $actor, $officeAction->client_id, [
                 'client_id',
                 'client_reference',
                 'application_number',
                 'application_name',
                 'hci_reference',
-                'applicant_names',
                 'paper_number',
                 'type',
                 'mailing_date',
@@ -127,6 +128,8 @@ class OfficeActionController extends Controller
                 'internal_response_date',
                 'reminder_date',
                 'assignee_id',
+            ], [
+                'applicant_names' => $officeAction->applicantNamesLabel(),
             ]);
 
             return $officeAction;
@@ -145,7 +148,7 @@ class OfficeActionController extends Controller
     ): Response {
         Gate::authorize('view', $officeAction);
 
-        $officeAction->load(['client.instructions.author', 'assignee']);
+        $officeAction->load(['client.instructions.author', 'assignee', 'applicants']);
 
         $activities = Activity::query()
             ->with('user')
@@ -178,7 +181,7 @@ class OfficeActionController extends Controller
         ]);
     }
 
-    public function update(UpdateOfficeActionRequest $request, OfficeAction $officeAction, ActivityLogger $activities): RedirectResponse
+    public function update(UpdateOfficeActionRequest $request, OfficeAction $officeAction, ActivityLogger $activities, ApplicantRegistry $applicants): RedirectResponse
     {
         $details = OfficeActionDetails::from($request->validated());
 
@@ -193,13 +196,14 @@ class OfficeActionController extends Controller
             $details->responsePeriodMonths,
         );
 
+        $beforeNames = $officeAction->applicantNamesLabel();
+
         $officeAction->fill([
             'client_id' => $details->clientId,
             'client_reference' => $details->clientReference,
             'application_number' => $details->applicationNumber,
             'application_name' => $details->applicationName,
             'hci_reference' => $details->hciReference,
-            'applicant_names' => $details->applicantNames,
             'paper_number' => $details->paperNumber,
             'type' => $details->type,
             'mailing_date' => $details->mailingDate,
@@ -209,7 +213,18 @@ class OfficeActionController extends Controller
             'reminder_date' => $details->reminderDate,
         ]);
 
-        $activities->updated($officeAction, $this->actor($request), $officeAction->client_id);
+        $applicants->sync($officeAction, $details->applicants);
+        $afterNames = $officeAction->applicantNamesLabel();
+        $extra = [];
+
+        if ($beforeNames !== $afterNames) {
+            $extra['applicant_names'] = [
+                'before' => $beforeNames,
+                'after' => $afterNames,
+            ];
+        }
+
+        $activities->updated($officeAction, $this->actor($request), $officeAction->client_id, $extra);
 
         return redirect()
             ->route('office-actions.show', $officeAction)

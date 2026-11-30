@@ -12,8 +12,9 @@ class ActivityLogger
 {
     /**
      * @param  list<string>  $fields
+     * @param  array<string, mixed>  $extra
      */
-    public function created(Model $subject, User $actor, ?int $clientId = null, array $fields = []): Activity
+    public function created(Model $subject, User $actor, ?int $clientId = null, array $fields = [], array $extra = []): Activity
     {
         $source = $fields === [] ? array_keys($subject->getAttributes()) : $fields;
         $changes = [];
@@ -35,10 +36,26 @@ class ActivityLogger
             ];
         }
 
+        foreach ($extra as $field => $value) {
+            $normalized = $this->normalize($value, $field);
+
+            if ($normalized === null || $normalized === '') {
+                continue;
+            }
+
+            $changes[$field] = [
+                'before' => null,
+                'after' => $normalized,
+            ];
+        }
+
         return $this->store($subject, $actor, 'created', $changes, $clientId);
     }
 
-    public function updated(Model $subject, User $actor, ?int $clientId = null): ?Activity
+    /**
+     * @param  array<string, array{before?: mixed, after?: mixed}>  $extra
+     */
+    public function updated(Model $subject, User $actor, ?int $clientId = null, array $extra = []): ?Activity
     {
         $changes = [];
 
@@ -50,6 +67,20 @@ class ActivityLogger
             $changes[$field] = [
                 'before' => $this->normalize($subject->getOriginal($field), $field),
                 'after' => $this->normalize($value, $field),
+            ];
+        }
+
+        foreach ($extra as $field => $change) {
+            $before = $this->normalize($change['before'] ?? null, $field);
+            $after = $this->normalize($change['after'] ?? null, $field);
+
+            if ($before === $after) {
+                continue;
+            }
+
+            $changes[$field] = [
+                'before' => $before,
+                'after' => $after,
             ];
         }
 

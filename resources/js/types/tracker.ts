@@ -66,6 +66,10 @@ export type EmailDraft = {
 };
 
 export type OfficeActionDetail = OfficeActionSummary & {
+    applicants: Array<{
+        id: number;
+        name: string;
+    }>;
     report_sent_on: string | null;
     report_includes_fees: boolean;
     report_requests_instructions: boolean;
@@ -87,6 +91,26 @@ export type OfficeActionDetail = OfficeActionSummary & {
     standing_instructions: StandingInstruction[];
     history: HistoryItem[];
 };
+
+export type ApplicantChoice = {
+    id: number | null;
+    name: string;
+};
+
+export function applicantFieldError(errors: object): string | undefined {
+    const bag = errors as Record<string, string | undefined>;
+
+    if (typeof bag.applicants === 'string') {
+        return bag.applicants;
+    }
+
+    const nested = Object.entries(bag).find(
+        ([key, value]) =>
+            key.startsWith('applicants.') && typeof value === 'string',
+    );
+
+    return nested?.[1];
+}
 
 export type NamedOption = {
     id: number;
