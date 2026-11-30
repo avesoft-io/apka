@@ -571,13 +571,47 @@ test('saves a client for the firm and removes a standing instruction', function 
 
     expect($client->organization_id)->toBe($organization->id);
     expect($client->code)->toBe('NWP');
+    expect($client->first_reminder)->toBe('4 weeks')
+        ->and($client->second_reminder)->toBe('1 week')
+        ->and($client->third_reminder)->toBe('3 working days');
 
     $this->actingAs($outsider)->get(route('clients.show', $client))->assertNotFound();
 
-    $this->actingAs($user)->patch(route('clients.update', $client), [
+    $this->actingAs($user)->get(route('clients.show', $client))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('client.first_reminder.amount', 4)
+            ->where('client.first_reminder.unit', 'weeks')
+            ->where('client.second_reminder.amount', 1)
+            ->where('client.second_reminder.unit', 'weeks')
+            ->where('client.third_reminder.amount', 3)
+            ->where('client.third_reminder.unit', 'working_days'));
+
+    $this->patch(route('clients.update', $client), [
         'name' => 'Northwind IP',
         'code' => 'NWP',
+        'first_reminder_amount' => 0,
+        'first_reminder_unit' => 'weeks',
+        'second_reminder_amount' => 1,
+        'second_reminder_unit' => 'weeks',
+        'third_reminder_amount' => 3,
+        'third_reminder_unit' => 'working_days',
+    ])->assertSessionHasErrors('first_reminder_amount');
+
+    $this->patch(route('clients.update', $client), [
+        'name' => 'Northwind IP',
+        'code' => 'NWP',
+        'first_reminder_amount' => 6,
+        'first_reminder_unit' => 'days',
+        'second_reminder_amount' => 2,
+        'second_reminder_unit' => 'weeks',
+        'third_reminder_amount' => 3,
+        'third_reminder_unit' => 'working_days',
     ])->assertRedirect(route('clients.show', $client));
+
+    expect($client->refresh()->first_reminder)->toBe('6 days')
+        ->and($client->second_reminder)->toBe('2 weeks')
+        ->and($client->third_reminder)->toBe('3 working days');
 
     $this->post(route('clients.instructions.store', $client), [
         'body' => 'Copy the inventor.',

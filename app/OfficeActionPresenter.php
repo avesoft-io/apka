@@ -267,6 +267,10 @@ class OfficeActionPresenter
             return UserRole::tryFrom($value)?->label() ?? $value;
         }
 
+        if (in_array($field, ['first_reminder', 'second_reminder', 'third_reminder'], true) && is_string($value)) {
+            return $value.' before the deadline';
+        }
+
         if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
             return Date::parse($value)->format('j M Y');
         }
@@ -330,6 +334,9 @@ class OfficeActionPresenter
         'filing_reported_on' => 'Filing reported on',
         'name' => 'Name',
         'code' => 'Code',
+        'first_reminder' => 'First reminder',
+        'second_reminder' => 'Second reminder',
+        'third_reminder' => 'Third reminder',
         'record' => 'Record',
     ];
 
